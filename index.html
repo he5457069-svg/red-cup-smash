@@ -171,6 +171,9 @@
       top: 44%;
       left: 7%;
       right: 7%;
+      max-height: calc(56% - 12px);
+      overflow-y: auto;
+      padding: 4px 6px 8px;
       text-align: center;
       animation: appear .25s ease-out both;
     }
@@ -184,6 +187,19 @@
       font-weight: 700;
     }
     .result-outcome .english { margin-top: 2px; }
+    .personal-best {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: baseline;
+      gap: 4px 9px;
+      margin-bottom: 14px;
+      font-size: 14px;
+      font-variant-numeric: tabular-nums;
+    }
+    .best-label { color: var(--muted); }
+    .personal-best [lang="en"] { font-size: 11px; }
+    .new-record { color: #ffcf70; font-weight: 750; }
 
     .actions { display: flex; gap: 10px; }
     .actions button {
@@ -225,7 +241,7 @@
       .live-score { font-size: 34px; margin-top: 4px; }
       .progress-meter { margin-top: 6px; }
       .tap-prompt { bottom: 12%; }
-      .result { top: 36%; }
+      .result { top: 36%; max-height: calc(64% - 12px); }
       .final-score { font-size: clamp(45px, 13vh, 70px); margin: 5px 0 6px; }
       .result-outcome { margin-bottom: 10px; }
     }
@@ -274,6 +290,11 @@
         <span id="outcome-cn"></span>
         <span class="english" id="outcome-en" lang="en"></span>
       </p>
+      <p class="personal-best" aria-live="polite">
+        <span class="best-label">个人最高纪录 <span lang="en">Personal best</span></span>
+        <strong id="personal-best">0</strong>
+        <span class="new-record" id="new-record" hidden>新纪录 <span lang="en">New record</span></span>
+      </p>
       <div class="actions">
         <button class="replay" id="replay" type="button">再怼一次 <span class="english" lang="en">Smash again</span></button>
         <button id="share" type="button">发给朋友 <span class="english" lang="en">Challenge a friend</span></button>
@@ -299,6 +320,8 @@
     const tapPrompt = document.getElementById("tap-prompt");
     const result = document.getElementById("result");
     const finalScore = document.getElementById("final-score");
+    const personalBest = document.getElementById("personal-best");
+    const newRecord = document.getElementById("new-record");
     const outcomeCN = document.getElementById("outcome-cn");
     const outcomeEN = document.getElementById("outcome-en");
     const replay = document.getElementById("replay");
@@ -311,6 +334,7 @@
     const roundDuration = 4000;
     const revealDelay = 1120;
     const breakScore = 8888;
+    const recordKey = "red-cup-personal-best";
     const friendValue = new URLSearchParams(location.hash.slice(1)).get("force");
     const friendScore = /^\d{1,5}$/.test(friendValue ?? "") ? Number(friendValue) : 0;
     const stars = Array.from({ length: 30 }, (_, index) => ({
@@ -348,6 +372,26 @@
     let bursts = [];
     let audio = null;
     let muted = false;
+    let bestScore = readBestScore();
+
+    function readBestScore() {
+      try {
+        const saved = Number(localStorage.getItem(recordKey));
+        if (Number.isSafeInteger(saved) && saved >= 0 && saved <= breakScore + 299) return saved;
+      } catch {}
+      return 0;
+    }
+
+    function updatePersonalBest() {
+      bestScore = Math.max(bestScore, readBestScore());
+      const improved = score > bestScore;
+      if (improved) {
+        bestScore = score;
+        try { localStorage.setItem(recordKey, String(bestScore)); } catch {}
+      }
+      personalBest.textContent = number.format(bestScore);
+      newRecord.hidden = !improved;
+    }
 
     function progressFor(value) {
       if (value >= breakScore) return 100;
@@ -654,6 +698,7 @@
       const remaining = number.format(Math.max(0, breakScore - score));
       outcomeCN.textContent = percent + (smashed ? " · 破杯成功" : " · 还差 " + remaining + " 破杯");
       outcomeEN.textContent = smashed ? "Cup smashed" : remaining + " more to smash the cup";
+      updatePersonalBest();
       result.hidden = false;
       if (friendScore) {
         const difference = number.format(Math.abs(score - friendScore));
