@@ -114,6 +114,32 @@
       font-weight: 800;
     }
     .live-score { margin-top: 7px; font-size: clamp(37px, 10vw, 55px); }
+    .progress-meter { width: min(66%, 232px); margin: 11px auto 0; }
+    .progress-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 6px;
+      font-size: 13px;
+    }
+    .progress-label [lang="en"] { margin-left: 3px; color: var(--muted); font-size: 11px; }
+    .progress-label strong { color: #ffcf70; font-variant-numeric: tabular-nums; }
+    .progress-meter progress {
+      display: block;
+      width: 100%;
+      height: 5px;
+      margin-top: 5px;
+      overflow: hidden;
+      border: 0;
+      border-radius: 9px;
+      background: #292e3e;
+      color: #ffbd40;
+      appearance: none;
+    }
+    .progress-meter progress::-webkit-progress-bar { background: #292e3e; }
+    .progress-meter progress::-webkit-progress-value { background: #ffbd40; }
+    .progress-meter progress::-moz-progress-bar { background: #ffbd40; }
+    .score-goal { margin-top: 5px; font-size: 11px; color: var(--muted); }
     .challenge { margin-top: 9px; font-size: 13px; color: #ffcf70; }
     .challenge .english { margin-top: 2px; color: #ffcf70; }
 
@@ -150,7 +176,14 @@
     }
     .result h2 { font-size: clamp(20px, 5vw, 25px); font-weight: 750; }
     .result h2 .english { margin-top: 5px; font-size: 13px; }
-    .final-score { margin: 9px 0 22px; font-size: clamp(58px, 16vw, 96px); }
+    .final-score { margin: 9px 0 8px; font-size: clamp(58px, 16vw, 96px); }
+    .result-outcome {
+      margin-bottom: 16px;
+      color: #ffcf70;
+      font-size: clamp(14px, 4vw, 17px);
+      font-weight: 700;
+    }
+    .result-outcome .english { margin-top: 2px; }
 
     .actions { display: flex; gap: 10px; }
     .actions button {
@@ -188,11 +221,20 @@
     @media (max-height: 620px) {
       .heading { top: 12px; }
       .sound { top: 8px; }
-      .meter { top: 19%; }
+      .meter { top: 17%; }
       .live-score { font-size: 34px; margin-top: 4px; }
+      .progress-meter { margin-top: 6px; }
       .tap-prompt { bottom: 12%; }
       .result { top: 36%; }
-      .final-score { font-size: clamp(45px, 13vh, 70px); margin: 5px 0 13px; }
+      .final-score { font-size: clamp(45px, 13vh, 70px); margin: 5px 0 6px; }
+      .result-outcome { margin-bottom: 10px; }
+    }
+    @media (max-height: 440px) {
+      .meter { top: 16%; }
+      .meter-label .english { display: inline; margin: 0 0 0 3px; }
+      .live-score { font-size: 28px; }
+      .challenge { margin-top: 4px; }
+      .challenge .english { display: none; }
     }
     @media (prefers-reduced-motion: reduce) {
       .result { animation: none; }
@@ -212,6 +254,14 @@
     <div class="meter" id="meter">
       <p class="meter-label">撞击力度 <span class="english" lang="en">Impact Force</span></p>
       <span class="live-score" id="live-score">0</span>
+      <div class="progress-meter">
+        <p class="progress-label">
+          <span>破杯进度 <span lang="en">Break progress</span></span>
+          <strong id="live-percent">0.0%</strong>
+        </p>
+        <progress id="break-progress" value="0" max="100" aria-label="破杯进度 / Break progress"></progress>
+        <p class="score-goal">破杯目标 <span lang="en">Target</span> <span id="break-target"></span></p>
+      </div>
       <p class="challenge" id="target" hidden></p>
     </div>
     <button class="tap" id="tap" type="button" aria-labelledby="tap-prompt"></button>
@@ -220,6 +270,10 @@
     <section class="result" id="result" aria-labelledby="result-label" hidden>
       <h2 id="result-label">撞击力度 <span class="english" lang="en">Impact Force</span></h2>
       <p class="final-score" id="final-score" aria-live="polite">0</p>
+      <p class="result-outcome">
+        <span id="outcome-cn"></span>
+        <span class="english" id="outcome-en" lang="en"></span>
+      </p>
       <div class="actions">
         <button class="replay" id="replay" type="button">再怼一次 <span class="english" lang="en">Smash again</span></button>
         <button id="share" type="button">发给朋友 <span class="english" lang="en">Challenge a friend</span></button>
@@ -238,10 +292,15 @@
     const meter = document.getElementById("meter");
     const target = document.getElementById("target");
     const liveScore = document.getElementById("live-score");
+    const livePercent = document.getElementById("live-percent");
+    const breakProgress = document.getElementById("break-progress");
+    const breakTarget = document.getElementById("break-target");
     const tap = document.getElementById("tap");
     const tapPrompt = document.getElementById("tap-prompt");
     const result = document.getElementById("result");
     const finalScore = document.getElementById("final-score");
+    const outcomeCN = document.getElementById("outcome-cn");
+    const outcomeEN = document.getElementById("outcome-en");
     const replay = document.getElementById("replay");
     const share = document.getElementById("share");
     const shareStatus = document.getElementById("share-status");
@@ -251,6 +310,7 @@
     const number = new Intl.NumberFormat("en-US");
     const roundDuration = 4000;
     const revealDelay = 1120;
+    const breakScore = 8888;
     const friendValue = new URLSearchParams(location.hash.slice(1)).get("force");
     const friendScore = /^\d{1,5}$/.test(friendValue ?? "") ? Number(friendValue) : 0;
     const stars = Array.from({ length: 30 }, (_, index) => ({
@@ -288,6 +348,18 @@
     let bursts = [];
     let audio = null;
     let muted = false;
+
+    function progressFor(value) {
+      if (value >= breakScore) return 100;
+      return Math.min(99.9, Math.round(value * 1000 / breakScore) / 10);
+    }
+
+    function updateMeter() {
+      const percent = progressFor(score);
+      liveScore.textContent = number.format(score);
+      livePercent.textContent = percent.toFixed(1) + "%";
+      breakProgress.value = percent;
+    }
 
     function fit() {
       const bounds = game.getBoundingClientRect();
@@ -335,13 +407,13 @@
       return Math.min(width * .39 / 140, height * .275 / 213, 1.24);
     }
 
-    function drawCup(now) {
-      const impulse = reducedMotion.matches || !taps ? 0 : Math.max(0, 1 - (now - lastTap) / 175);
+    function drawCup(now, position = .63, sizeMultiplier = 1) {
+      const impulse = reducedMotion.matches || phase !== "playing" ? 0 : Math.max(0, 1 - (now - lastTap) / 175);
       const bend = Math.min(.10, taps * .004);
       const direction = taps % 2 ? 1 : -1;
-      const size = cupScale();
+      const size = cupScale() * sizeMultiplier;
       context.save();
-      context.translate(width * .5 + direction * impulse * 4, height * .63 + impulse * 5);
+      context.translate(width * .5 + direction * impulse * 4, height * position + impulse * 5);
       context.scale(size * (1 + impulse * .062), size * (1 - impulse * .16));
       context.rotate(bend + direction * impulse * .12);
       context.fillStyle = "#eb292e";
@@ -356,11 +428,12 @@
       context.textAlign = "center";
       context.fillText("TENGA", 0, 68);
 
-      if (taps >= 3) {
+      const crackSegments = Math.min(6, Math.floor(progressFor(score) / 10));
+      if (crackSegments > 0) {
         const crack = [[29, -50], [20, -32], [31, -20], [17, -7], [22, 8], [9, 25], [9, 43]];
         context.beginPath();
         context.moveTo(...crack[0]);
-        for (const point of crack.slice(1, Math.min(7, taps))) context.lineTo(...point);
+        for (const point of crack.slice(1, crackSegments + 1)) context.lineTo(...point);
         context.lineWidth = 4.5;
         context.lineJoin = "round";
         context.strokeStyle = "#ffc247";
@@ -456,7 +529,8 @@
       context.setTransform(scale, 0, 0, scale, 0, 0);
       drawSky();
       if (phase === "ready" || phase === "playing") drawCup(now);
-      if (phase === "burst" || phase === "result") {
+      if (phase === "result" && score < breakScore) drawCup(now, height <= 620 ? .22 : .26, .64);
+      if (phase === "burst" || (phase === "result" && score >= breakScore)) {
         const elapsed = Math.max(0, now - burstAt);
         drawShards(elapsed);
         drawFireworks(elapsed);
@@ -468,7 +542,8 @@
       if (phase === "playing" && now - startedAt >= roundDuration) finish();
       if (phase === "burst" && now - burstAt >= revealDelay) showResult();
       draw(now);
-      if (phase === "playing" || phase === "burst" || (phase === "result" && now - burstAt < 2050)) scheduleFrame();
+      if (phase === "playing" || phase === "burst" ||
+          (phase === "result" && score >= breakScore && now - burstAt < 2050)) scheduleFrame();
     }
 
     function scheduleFrame() {
@@ -539,15 +614,27 @@
       score += 120 + Math.round(180 * Math.max(0, Math.min(1, (270 - gap) / 200)));
       lastTap = now;
       taps += 1;
-      liveScore.textContent = number.format(score);
+      updateMeter();
       wakeAudio();
       hitSound();
+      if (score >= breakScore) finish();
       scheduleFrame();
     }
 
     function finish() {
       if (phase !== "playing") return;
       clearTimeout(timer);
+      heading.hidden = true;
+      meter.hidden = true;
+      tap.hidden = true;
+      tapPrompt.hidden = true;
+
+      if (score < breakScore) {
+        showResult();
+        scheduleFrame();
+        return;
+      }
+
       phase = "burst";
       burstAt = performance.now();
       const strength = Math.min(1, score / 10500);
@@ -555,10 +642,6 @@
       if (strength > .23) bursts.push(makeBurst(.22, .23, .055 + strength * .09, 210, 9));
       if (strength > .49) bursts.push(makeBurst(.80, .375, .055 + strength * .12, 285, 10));
       if (strength > .82) bursts.push(makeBurst(.79, .17, .1, 370, 9));
-      heading.hidden = true;
-      meter.hidden = true;
-      tap.hidden = true;
-      tapPrompt.hidden = true;
       burstSound(strength);
       scheduleFrame();
     }
@@ -566,6 +649,11 @@
     function showResult() {
       phase = "result";
       finalScore.textContent = number.format(score);
+      const percent = progressFor(score).toFixed(1) + "%";
+      const smashed = score >= breakScore;
+      const remaining = number.format(Math.max(0, breakScore - score));
+      outcomeCN.textContent = percent + (smashed ? " · 破杯成功" : " · 还差 " + remaining + " 破杯");
+      outcomeEN.textContent = smashed ? "Cup smashed" : remaining + " more to smash the cup";
       result.hidden = false;
       if (friendScore) {
         const difference = number.format(Math.abs(score - friendScore));
@@ -582,7 +670,7 @@
       score = 0;
       taps = 0;
       bursts = [];
-      liveScore.textContent = "0";
+      updateMeter();
       heading.hidden = false;
       meter.hidden = false;
       tapPrompt.hidden = false;
@@ -665,6 +753,7 @@
     replay.addEventListener("click", reset);
     share.addEventListener("click", shareScore);
     window.addEventListener("resize", fit);
+    breakTarget.textContent = number.format(breakScore);
     fit();
   </script>
 </body>
