@@ -1,0 +1,671 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0c16">
+  <title>怼烂红杯 | Red Cup Smash</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      --sky: #0a0c16;
+      --white: #f7f5ef;
+      --muted: #a8adc0;
+      --red: #dc2632;
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+
+    html, body { margin: 0; width: 100%; min-height: 100%; }
+    body {
+      background: var(--sky);
+      color: var(--white);
+      overscroll-behavior: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+    button:focus-visible, textarea:focus-visible { outline: 2px solid #ffcd62; outline-offset: 5px; }
+
+    .game {
+      position: relative;
+      width: min(100%, 560px);
+      height: 100vh;
+      height: 100dvh;
+      min-height: 360px;
+      margin: 0 auto;
+      overflow: hidden;
+      isolation: isolate;
+      user-select: none;
+    }
+
+    .scene { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .heading {
+      position: absolute;
+      inset: max(26px, calc(env(safe-area-inset-top) + 12px)) 64px auto;
+      text-align: center;
+      pointer-events: none;
+    }
+
+    h1, h2, p { margin: 0; }
+    h1 { font-size: clamp(21px, 5.1vw, 31px); line-height: 1.2; font-weight: 750; }
+    .english {
+      display: block;
+      font-size: 12px;
+      line-height: 1.25;
+      margin-top: 4px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .heading .english { font-size: 11px; letter-spacing: .13em; }
+
+    .sound {
+      position: absolute;
+      inset: max(20px, calc(env(safe-area-inset-top) + 6px)) 15px auto auto;
+      display: grid;
+      place-items: center;
+      width: 44px;
+      height: 44px;
+      border: none;
+      border-radius: 50%;
+      background: #171b2b;
+      z-index: 3;
+    }
+    .speaker { width: 24px; height: 20px; position: relative; display: block; }
+    .speaker::before {
+      content: "";
+      position: absolute;
+      inset: 2px 11px 2px 1px;
+      background: var(--white);
+      clip-path: polygon(0 32%, 38% 32%, 100% 0, 100% 100%, 38% 68%, 0 68%);
+    }
+    .speaker::after {
+      content: "";
+      position: absolute;
+      inset: 1px 1px 1px 7px;
+      border-right: 2px solid var(--white);
+      border-radius: 50%;
+    }
+    .sound[aria-pressed="true"] .speaker::after {
+      inset: 2px 5px 2px auto;
+      width: 2px;
+      border: 0;
+      border-radius: 2px;
+      background: var(--white);
+      transform: rotate(39deg);
+    }
+
+    .meter {
+      position: absolute;
+      top: 17%;
+      left: 12px;
+      right: 12px;
+      text-align: center;
+      pointer-events: none;
+    }
+    .meter-label { font-size: clamp(15px, 4vw, 19px); font-weight: 650; }
+    .live-score, .final-score {
+      display: block;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.04;
+      letter-spacing: -.045em;
+      font-weight: 800;
+    }
+    .live-score { margin-top: 7px; font-size: clamp(37px, 10vw, 55px); }
+    .challenge { margin-top: 9px; font-size: 13px; color: #ffcf70; }
+    .challenge .english { margin-top: 2px; color: #ffcf70; }
+
+    .tap {
+      position: absolute;
+      left: 18%;
+      width: 64%;
+      top: 40%;
+      bottom: 15%;
+      border: 0;
+      padding: 0;
+      border-radius: 28px;
+      background: transparent;
+      -webkit-touch-callout: none;
+    }
+    .tap-prompt {
+      position: absolute;
+      bottom: 15.5%;
+      left: 0;
+      right: 0;
+      font-size: clamp(17px, 4.6vw, 22px);
+      font-weight: 750;
+      text-align: center;
+      pointer-events: none;
+    }
+
+    .result {
+      position: absolute;
+      top: 44%;
+      left: 7%;
+      right: 7%;
+      text-align: center;
+      animation: appear .25s ease-out both;
+    }
+    .result h2 { font-size: clamp(20px, 5vw, 25px); font-weight: 750; }
+    .result h2 .english { margin-top: 5px; font-size: 13px; }
+    .final-score { margin: 9px 0 22px; font-size: clamp(58px, 16vw, 96px); }
+
+    .actions { display: flex; gap: 10px; }
+    .actions button {
+      flex: 1 1 0;
+      min-width: 0;
+      min-height: 56px;
+      padding: 9px 4px;
+      border: 1.5px solid #898d9f;
+      border-radius: 22px;
+      background: transparent;
+      font-size: clamp(15px, 4vw, 18px);
+      font-weight: 740;
+    }
+    .actions button .english { color: #d4d6df; font-size: 11px; }
+    .actions .replay { background: var(--red); border-color: var(--red); }
+    .actions .replay .english { color: #fff1ef; }
+    .actions button:active { transform: scale(.98); }
+    .share-status { margin-top: 12px; min-height: 1em; color: var(--muted); font-size: 13px; }
+    .share-text {
+      display: block;
+      width: 100%;
+      margin-top: 9px;
+      padding: 8px;
+      resize: none;
+      border: 1px solid #535b71;
+      border-radius: 8px;
+      background: #151a28;
+      color: var(--white);
+      font: inherit;
+      font-size: 13px;
+      user-select: text;
+    }
+
+    @keyframes appear { from { opacity: 0; } to { opacity: 1; } }
+    @media (max-height: 620px) {
+      .heading { top: 12px; }
+      .sound { top: 8px; }
+      .meter { top: 19%; }
+      .live-score { font-size: 34px; margin-top: 4px; }
+      .tap-prompt { bottom: 12%; }
+      .result { top: 36%; }
+      .final-score { font-size: clamp(45px, 13vh, 70px); margin: 5px 0 13px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .result { animation: none; }
+      .actions button:active { transform: none; }
+    }
+  </style>
+</head>
+<body>
+  <main class="game" id="game">
+    <canvas class="scene" id="scene" aria-hidden="true"></canvas>
+    <header class="heading" id="heading">
+      <h1>怼烂红杯 <span class="english" lang="en">RED CUP SMASH</span></h1>
+    </header>
+    <button class="sound" id="sound" type="button" aria-label="静音 / Mute sound" aria-pressed="false">
+      <span class="speaker" aria-hidden="true"></span>
+    </button>
+    <div class="meter" id="meter">
+      <p class="meter-label">撞击力度 <span class="english" lang="en">Impact Force</span></p>
+      <span class="live-score" id="live-score">0</span>
+      <p class="challenge" id="target" hidden></p>
+    </div>
+    <button class="tap" id="tap" type="button" aria-labelledby="tap-prompt"></button>
+    <p class="tap-prompt" id="tap-prompt">连点红杯 <span class="english" lang="en">Tap the cup</span></p>
+
+    <section class="result" id="result" aria-labelledby="result-label" hidden>
+      <h2 id="result-label">撞击力度 <span class="english" lang="en">Impact Force</span></h2>
+      <p class="final-score" id="final-score" aria-live="polite">0</p>
+      <div class="actions">
+        <button class="replay" id="replay" type="button">再怼一次 <span class="english" lang="en">Smash again</span></button>
+        <button id="share" type="button">发给朋友 <span class="english" lang="en">Challenge a friend</span></button>
+      </div>
+      <p class="share-status" id="share-status" role="status"></p>
+      <textarea class="share-text" id="share-text" aria-label="挑战成绩 / Challenge score" rows="2" readonly hidden></textarea>
+    </section>
+  </main>
+  <script>
+    "use strict";
+
+    const game = document.getElementById("game");
+    const canvas = document.getElementById("scene");
+    const context = canvas.getContext("2d");
+    const heading = document.getElementById("heading");
+    const meter = document.getElementById("meter");
+    const target = document.getElementById("target");
+    const liveScore = document.getElementById("live-score");
+    const tap = document.getElementById("tap");
+    const tapPrompt = document.getElementById("tap-prompt");
+    const result = document.getElementById("result");
+    const finalScore = document.getElementById("final-score");
+    const replay = document.getElementById("replay");
+    const share = document.getElementById("share");
+    const shareStatus = document.getElementById("share-status");
+    const shareText = document.getElementById("share-text");
+    const sound = document.getElementById("sound");
+    const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+    const number = new Intl.NumberFormat("en-US");
+    const roundDuration = 4000;
+    const revealDelay = 1120;
+    const friendValue = new URLSearchParams(location.hash.slice(1)).get("force");
+    const friendScore = /^\d{1,5}$/.test(friendValue ?? "") ? Number(friendValue) : 0;
+    const stars = Array.from({ length: 30 }, (_, index) => ({
+      x: ((index * 89 + 23) % 293) / 293,
+      y: ((index * 67 + 45) % 277) / 315,
+      light: index % 4 === 0,
+    }));
+
+    const cup = new Path2D();
+    cup.moveTo(-34, -103);
+    cup.bezierCurveTo(-57, -96, -70, -70, -69, -40);
+    cup.bezierCurveTo(-69, -12, -57, 2, -52, 19);
+    cup.bezierCurveTo(-48, 37, -66, 54, -67, 82);
+    cup.quadraticCurveTo(-68, 100, -53, 102);
+    cup.quadraticCurveTo(0, 110, 53, 102);
+    cup.quadraticCurveTo(68, 100, 67, 82);
+    cup.bezierCurveTo(66, 54, 48, 37, 52, 19);
+    cup.bezierCurveTo(57, 2, 69, -12, 69, -40);
+    cup.bezierCurveTo(70, -70, 57, -96, 34, -103);
+    cup.quadraticCurveTo(0, -111, -34, -103);
+    cup.closePath();
+
+    let width = 0;
+    let height = 0;
+    let scale = 1;
+    let animation = 0;
+    let timer = 0;
+    let round = 0;
+    let phase = "ready";
+    let score = 0;
+    let taps = 0;
+    let startedAt = 0;
+    let lastTap = 0;
+    let burstAt = 0;
+    let bursts = [];
+    let audio = null;
+    let muted = false;
+
+    function fit() {
+      const bounds = game.getBoundingClientRect();
+      width = bounds.width;
+      height = bounds.height;
+      scale = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(width * scale);
+      canvas.height = Math.round(height * scale);
+      draw(performance.now());
+    }
+
+    function polygon(points, color) {
+      context.beginPath();
+      context.moveTo(...points[0]);
+      for (const point of points.slice(1)) context.lineTo(...point);
+      context.closePath();
+      context.fillStyle = color;
+      context.fill();
+    }
+
+    function drawSky() {
+      context.fillStyle = "#0a0c16";
+      context.fillRect(0, 0, width, height);
+      for (const star of stars) {
+        context.fillStyle = star.light ? "#747987" : "#343949";
+        const size = star.light ? 1.3 : .8;
+        context.fillRect(star.x * width, star.y * height, size, size);
+      }
+
+      const bottom = height;
+      const roofHeight = Math.min(60, height * .063);
+      const roofY = bottom - roofHeight;
+      polygon([
+        [0, bottom], [0, bottom - roofHeight * .22], [width * .20, roofY],
+        [width * .20, roofY - 6], [width * .24, roofY - 6], [width * .24, roofY + 3],
+        [width * .47, bottom - roofHeight * .42], [width * .47, bottom - roofHeight * .20],
+        [width * .58, bottom - roofHeight * .20], [width * .58, bottom - roofHeight * .39],
+        [width * .76, roofY + roofHeight * .13], [width, bottom - roofHeight * .32], [width, bottom],
+      ], "#32415a");
+      context.fillStyle = "#e9ad50";
+      context.fillRect(width * .765, bottom - roofHeight * .40, 4, 5);
+    }
+
+    function cupScale() {
+      return Math.min(width * .39 / 140, height * .275 / 213, 1.24);
+    }
+
+    function drawCup(now) {
+      const impulse = reducedMotion.matches || !taps ? 0 : Math.max(0, 1 - (now - lastTap) / 175);
+      const bend = Math.min(.10, taps * .004);
+      const direction = taps % 2 ? 1 : -1;
+      const size = cupScale();
+      context.save();
+      context.translate(width * .5 + direction * impulse * 4, height * .63 + impulse * 5);
+      context.scale(size * (1 + impulse * .062), size * (1 - impulse * .16));
+      context.rotate(bend + direction * impulse * .12);
+      context.fillStyle = "#eb292e";
+      context.fill(cup);
+      context.save();
+      context.clip(cup);
+      context.fillStyle = "#d3d6da";
+      for (let row = 0; row < 5; row++) context.fillRect(-73, -62 + row * 19, 146, 10);
+      context.restore();
+      context.fillStyle = "#fff3eb";
+      context.font = "750 21px Arial, sans-serif";
+      context.textAlign = "center";
+      context.fillText("TENGA", 0, 68);
+
+      if (taps >= 3) {
+        const crack = [[29, -50], [20, -32], [31, -20], [17, -7], [22, 8], [9, 25], [9, 43]];
+        context.beginPath();
+        context.moveTo(...crack[0]);
+        for (const point of crack.slice(1, Math.min(7, taps))) context.lineTo(...point);
+        context.lineWidth = 4.5;
+        context.lineJoin = "round";
+        context.strokeStyle = "#ffc247";
+        context.stroke();
+      }
+      if (impulse > .05) {
+        context.globalAlpha = impulse;
+        polygon([[66, -76], [84, -94], [89, -87], [71, -72]], "#fff1cc");
+        polygon([[73, -64], [98, -74], [100, -67], [77, -60]], "#fff1cc");
+        polygon([[62, -82], [66, -107], [74, -104], [67, -81]], "#fff1cc");
+      }
+      context.restore();
+    }
+
+    const shards = [
+      { points: [[-43,-101], [29,-105], [56,-88], [65,-65], [-58,-65], [-54,-86]], velocity: [10,-177], angle: -.18 },
+      { points: [[-59,-63], [-4,-62], [-15,-27], [-7,13], [-48,31], [-59,1], [-67,-29]], velocity: [-112,-73], angle: -.7 },
+      { points: [[4,-62], [65,-62], [68,-33], [57,2], [50,28], [9,12], [1,-24]], velocity: [107,-57], angle: .7 },
+      { points: [[-49,34], [-8,18], [-2,99], [-48,104], [-65,94], [-66,66]], velocity: [-66,62], angle: -.52 },
+      { points: [[8,18], [49,34], [65,67], [66,95], [49,103], [8,100]], velocity: [71,59], angle: .46 },
+    ];
+
+    function drawShards(elapsed) {
+      const progress = Math.min(1, elapsed / 510);
+      const spread = reducedMotion.matches ? .55 : 1 - (1 - progress) ** 2;
+      const opacity = Math.max(0, 1 - Math.max(0, elapsed - 390) / 500);
+      if (opacity === 0) return;
+      const size = cupScale();
+      context.save();
+      context.globalAlpha = opacity;
+      context.translate(width * .5, height * .63);
+      context.scale(size, size);
+      for (const shard of shards) {
+        context.save();
+        context.translate(shard.velocity[0] * spread, shard.velocity[1] * spread);
+        context.rotate(shard.angle * spread);
+        polygon(shard.points, "#ed3237");
+        context.clip();
+        context.fillStyle = "#d3d6da";
+        for (let row = 0; row < 5; row++) context.fillRect(-73, -62 + row * 19, 146, 10);
+        context.restore();
+      }
+      context.restore();
+    }
+
+    function makeBurst(x, y, radius, delay, rays) {
+      const colors = ["#ffbb31", "#ffcc5c", "#f87532", "#f44642"];
+      return {
+        x, y, radius, delay,
+        sparks: Array.from({ length: rays }, (_, index) => ({
+          angle: (index / rays) * Math.PI * 2 + (Math.random() - .5) * .11,
+          distance: .61 + Math.random() * .39,
+          color: colors[index % colors.length],
+        })),
+      };
+    }
+
+    function drawFireworks(elapsed) {
+      for (const burst of bursts) {
+        const time = elapsed - burst.delay;
+        if (time < 0 || time > 1620) continue;
+        const opening = reducedMotion.matches ? .78 : 1 - (1 - Math.min(1, time / 620)) ** 3;
+        const fade = Math.max(0, 1 - Math.max(0, time - 450) / 1170);
+        const radius = burst.radius * Math.min(width, height * .65) * opening;
+        const length = Math.max(0, 1 - time / 810);
+        const x = width * burst.x;
+        const y = height * burst.y;
+        context.save();
+        context.globalAlpha = fade;
+        for (const spark of burst.sparks) {
+          const offset = radius * spark.distance;
+          const dx = Math.cos(spark.angle);
+          const dy = Math.sin(spark.angle);
+          const fall = reducedMotion.matches ? 0 : Math.max(0, time - 470) * .035;
+          const headX = x + dx * offset;
+          const headY = y + dy * offset + fall;
+          const tail = Math.max(0, offset - radius * length * .65);
+          if (length > .04) {
+            polygon([
+              [x + dx * tail, y + dy * tail + fall],
+              [headX - dy * 3.1 * length, headY + dx * 3.1 * length],
+              [headX + dy * 3.1 * length, headY - dx * 3.1 * length],
+            ], spark.color);
+          }
+          context.fillStyle = spark.color;
+          context.fillRect(headX - 1.6, headY - 1.6, 3.2, 3.2);
+        }
+        context.restore();
+      }
+    }
+
+    function draw(now) {
+      context.setTransform(scale, 0, 0, scale, 0, 0);
+      drawSky();
+      if (phase === "ready" || phase === "playing") drawCup(now);
+      if (phase === "burst" || phase === "result") {
+        const elapsed = Math.max(0, now - burstAt);
+        drawShards(elapsed);
+        drawFireworks(elapsed);
+      }
+    }
+
+    function frame(now) {
+      animation = 0;
+      if (phase === "playing" && now - startedAt >= roundDuration) finish();
+      if (phase === "burst" && now - burstAt >= revealDelay) showResult();
+      draw(now);
+      if (phase === "playing" || phase === "burst" || (phase === "result" && now - burstAt < 2050)) scheduleFrame();
+    }
+
+    function scheduleFrame() {
+      if (!animation) animation = requestAnimationFrame(frame);
+    }
+
+    function wakeAudio() {
+      const Audio = window.AudioContext || window.webkitAudioContext;
+      if (muted || !Audio) return;
+      try {
+        audio ??= new Audio();
+        if (audio.state === "suspended") audio.resume().catch(() => {});
+      } catch {
+        audio = null;
+      }
+    }
+
+    function hitSound() {
+      if (!audio || muted || audio.state !== "running") return;
+      const time = audio.currentTime;
+      const hit = audio.createOscillator();
+      const gain = audio.createGain();
+      const pitch = 112 + Math.min(125, taps * 4);
+      hit.type = "triangle";
+      hit.frequency.setValueAtTime(pitch, time);
+      hit.frequency.exponentialRampToValueAtTime(pitch * .42, time + .09);
+      gain.gain.setValueAtTime(.15, time);
+      gain.gain.exponentialRampToValueAtTime(.001, time + .10);
+      hit.connect(gain).connect(audio.destination);
+      hit.start(time);
+      hit.stop(time + .11);
+    }
+
+    function burstSound(strength) {
+      if (!audio || muted || audio.state !== "running") return;
+      const time = audio.currentTime + .06;
+      const duration = .48;
+      const buffer = audio.createBuffer(1, Math.floor(audio.sampleRate * duration), audio.sampleRate);
+      const samples = buffer.getChannelData(0);
+      for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+      const noise = audio.createBufferSource();
+      const filter = audio.createBiquadFilter();
+      const volume = audio.createGain();
+      noise.buffer = buffer;
+      filter.type = "lowpass";
+      filter.frequency.setValueAtTime(2000 + strength * 1400, time);
+      filter.frequency.exponentialRampToValueAtTime(260, time + duration);
+      volume.gain.setValueAtTime(.32 + strength * .21, time);
+      volume.gain.exponentialRampToValueAtTime(.001, time + duration);
+      noise.connect(filter).connect(volume).connect(audio.destination);
+      noise.start(time);
+    }
+
+    function hit() {
+      if (phase !== "ready" && phase !== "playing") return;
+      const now = performance.now();
+      if (phase === "ready") {
+        phase = "playing";
+        startedAt = now;
+        timer = setTimeout(finish, roundDuration);
+      }
+      if (now - startedAt >= roundDuration) {
+        finish();
+        return;
+      }
+      const gap = taps ? now - lastTap : 270;
+      if (gap < 35) return;
+      score += 120 + Math.round(180 * Math.max(0, Math.min(1, (270 - gap) / 200)));
+      lastTap = now;
+      taps += 1;
+      liveScore.textContent = number.format(score);
+      wakeAudio();
+      hitSound();
+      scheduleFrame();
+    }
+
+    function finish() {
+      if (phase !== "playing") return;
+      clearTimeout(timer);
+      phase = "burst";
+      burstAt = performance.now();
+      const strength = Math.min(1, score / 10500);
+      bursts = [makeBurst(.5, .315, .105 + strength * .35, 65, 10 + Math.round(strength * 15))];
+      if (strength > .23) bursts.push(makeBurst(.22, .23, .055 + strength * .09, 210, 9));
+      if (strength > .49) bursts.push(makeBurst(.80, .375, .055 + strength * .12, 285, 10));
+      if (strength > .82) bursts.push(makeBurst(.79, .17, .1, 370, 9));
+      heading.hidden = true;
+      meter.hidden = true;
+      tap.hidden = true;
+      tapPrompt.hidden = true;
+      burstSound(strength);
+      scheduleFrame();
+    }
+
+    function showResult() {
+      phase = "result";
+      finalScore.textContent = number.format(score);
+      result.hidden = false;
+      if (friendScore) {
+        const difference = number.format(Math.abs(score - friendScore));
+        shareStatus.textContent = score === friendScore ? "打平了 · Tied" :
+          score > friendScore ? "超过好友 " + difference + " · Beat your friend by " + difference :
+          "还差 " + difference + " · " + difference + " to beat";
+      }
+      if (document.activeElement === document.body) replay.focus({ preventScroll: true });
+    }
+
+    function reset() {
+      round += 1;
+      phase = "ready";
+      score = 0;
+      taps = 0;
+      bursts = [];
+      liveScore.textContent = "0";
+      heading.hidden = false;
+      meter.hidden = false;
+      tapPrompt.hidden = false;
+      tap.hidden = false;
+      result.hidden = true;
+      shareStatus.textContent = "";
+      shareText.hidden = true;
+      share.disabled = false;
+      if (matchMedia("(pointer: fine)").matches) tap.focus({ preventScroll: true });
+      scheduleFrame();
+    }
+
+    async function shareScore() {
+      const activeRound = round;
+      const message = "我在《怼烂红杯》怼出了 " + number.format(score) + "！你能怼多狠？\n" +
+        "I hit " + number.format(score) + " in Red Cup Smash. Can you beat it?";
+      const challengeURL = /^https?:$/.test(location.protocol) ? new URL(location.href) : null;
+      if (challengeURL) challengeURL.hash = "force=" + score;
+      const copy = challengeURL ? message + "\n" + challengeURL.href : message;
+      share.disabled = true;
+      try {
+        if (navigator.share) {
+          try {
+            const payload = { title: document.title, text: message };
+            if (challengeURL) payload.url = challengeURL.href;
+            await navigator.share(payload);
+            return;
+          } catch (error) {
+            if (error.name === "AbortError") return;
+          }
+        }
+        if (activeRound !== round) return;
+        try {
+          await navigator.clipboard.writeText(copy);
+          if (activeRound === round) shareStatus.textContent = "成绩已复制 · Score copied";
+        } catch {
+          if (activeRound !== round) return;
+          shareText.value = copy;
+          shareText.hidden = false;
+          shareText.focus();
+          shareText.select();
+          let copied = false;
+          try { copied = document.execCommand("copy"); } catch {}
+          if (copied) {
+            shareText.hidden = true;
+            shareStatus.textContent = "成绩已复制 · Score copied";
+            share.focus({ preventScroll: true });
+          } else {
+            shareStatus.textContent = "复制下面的成绩 · Copy your score below";
+          }
+        }
+      } finally {
+        if (activeRound === round) share.disabled = false;
+      }
+    }
+
+    if (friendScore) {
+      target.append("好友成绩 " + number.format(friendScore));
+      const english = document.createElement("span");
+      english.className = "english";
+      english.lang = "en";
+      english.textContent = "Friend’s score " + number.format(friendScore);
+      target.append(english);
+      target.hidden = false;
+    }
+
+    tap.addEventListener("click", hit);
+    tap.addEventListener("keydown", event => {
+      if (event.repeat && (event.key === " " || event.key === "Enter")) event.preventDefault();
+    });
+    try { muted = localStorage.getItem("red-cup-muted") === "true"; } catch {}
+    sound.setAttribute("aria-pressed", String(muted));
+    sound.addEventListener("click", () => {
+      muted = !muted;
+      sound.setAttribute("aria-pressed", String(muted));
+      if (!muted) wakeAudio();
+      try { localStorage.setItem("red-cup-muted", String(muted)); } catch {}
+    });
+
+    replay.addEventListener("click", reset);
+    share.addEventListener("click", shareScore);
+    window.addEventListener("resize", fit);
+    fit();
+  </script>
+</body>
+</html>
