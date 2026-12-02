@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0a0c16">
-  <title>怼烂红杯 | Red Cup Smash</title>
+  <title>红杯开年 | Red Cup Fireworks</title>
   <style>
     :root {
       color-scheme: dark;
@@ -262,7 +262,7 @@
   <main class="game" id="game">
     <canvas class="scene" id="scene" aria-hidden="true"></canvas>
     <header class="heading" id="heading">
-      <h1>怼烂红杯 <span class="english" lang="en">RED CUP SMASH</span></h1>
+      <h1>红杯开年 <span class="english" lang="en">RED CUP FIREWORKS</span></h1>
     </header>
     <button class="sound" id="sound" type="button" aria-label="静音 / Mute sound" aria-pressed="false">
       <span class="speaker" aria-hidden="true"></span>
@@ -296,7 +296,7 @@
         <span class="new-record" id="new-record" hidden>新纪录 <span lang="en">New record</span></span>
       </p>
       <div class="actions">
-        <button class="replay" id="replay" type="button">再怼一次 <span class="english" lang="en">Smash again</span></button>
+        <button class="replay" id="replay" type="button">再玩一局 <span class="english" lang="en">Play again</span></button>
         <button id="share" type="button">发给朋友 <span class="english" lang="en">Challenge a friend</span></button>
       </div>
       <p class="share-status" id="share-status" role="status"></p>
@@ -730,8 +730,8 @@
 
     async function shareScore() {
       const activeRound = round;
-      const message = "我在《怼烂红杯》怼出了 " + number.format(score) + "！你能怼多狠？\n" +
-        "I hit " + number.format(score) + " in Red Cup Smash. Can you beat it?";
+      const message = "我在《红杯开年》拿了 " + number.format(score) + " 分。来试试你能拿多少！\n" +
+        "I scored " + number.format(score) + " in Red Cup Fireworks. Can you beat it?";
       const challengeURL = /^https?:$/.test(location.protocol) ? new URL(location.href) : null;
       if (challengeURL) challengeURL.hash = "force=" + score;
       const copy = challengeURL ? message + "\n" + challengeURL.href : message;
